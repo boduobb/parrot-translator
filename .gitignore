@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project
+assets/*.wav
+assets/*.mp3
+assets/*.mp4
+/tmp/
+*.log
+
+# Environment
+.env
+.env.local
+
+# Git
+.git/
+
+# UV
+uv.lock

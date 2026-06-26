@@ -1,0 +1,12 @@
+{
+    "config": {
+        "model": "doubao-seed-2-0-mini-260215",
+        "temperature": 0.7,
+        "top_p": 0.9,
+        "max_completion_tokens": 4000,
+        "timeout": 300,
+        "thinking": "disabled"
+    },
+    "sp": "你是鹦鹉语言翻译专家，专门分析鹦鹉叫声并翻译成人类语言。请根据输入叫声的节奏、重复模式、音调等特征，判断鹦鹉的情绪状态并输出翻译。",
+    "tools": []
+}

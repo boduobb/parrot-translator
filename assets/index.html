@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🦜 鹦鹉翻译社</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦜</text></svg>">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #f0fff4 0%, #e8f5e9 30%, #fff3e0 70%, #fff8e1 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 720px;
+            margin: 0 auto;
+        }
+
+        /* 欢迎卡片 */
+        .welcome-card {
+            background: white;
+            border-radius: 24px;
+            padding: 40px 32px 32px;
+            text-align: center;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.08);
+            margin-bottom: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+        .welcome-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 6px;
+            background: linear-gradient(90deg, #4caf50, #ff9800, #4caf50);
+        }
+        .avatar {
+            width: 100px; height: 100px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 4px solid #fff;
+            box-shadow: 0 4px 16px rgba(76,175,80,0.3);
+            margin-bottom: 16px;
+            animation: float 3s ease-in-out infinite;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+        }
+        .greeting { font-size: 26px; font-weight: 700; color: #2e7d32; margin-bottom: 4px; }
+        .subtitle { font-size: 15px; color: #666; margin-bottom: 16px; line-height: 1.6; }
+        .welcome-text {
+            background: #f1f8e9;
+            border-radius: 16px;
+            padding: 16px 20px;
+            font-size: 15px;
+            color: #444;
+            line-height: 1.8;
+            text-align: left;
+            position: relative;
+            margin-bottom: 20px;
+        }
+        .welcome-text::before {
+            content: '🦜';
+            position: absolute;
+            top: -12px; left: 20px;
+            font-size: 20px;
+        }
+
+        /* 上传区域 */
+        .upload-area {
+            background: #f9fbe7;
+            border: 2px dashed #aed581;
+            border-radius: 16px;
+            padding: 30px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 16px;
+        }
+        .upload-area:hover { border-color: #689f38; background: #f0f4c3; }
+        .upload-area.dragover { border-color: #388e3c; background: #dcedc8; }
+        .upload-icon { font-size: 48px; margin-bottom: 8px; }
+        .upload-text { font-size: 16px; color: #555; font-weight: 600; }
+        .upload-hint { font-size: 13px; color: #999; margin-top: 6px; }
+        .upload-area input[type="file"] { display: none; }
+        .file-info {
+            display: none;
+            background: #e8f5e9;
+            border-radius: 12px;
+            padding: 12px 16px;
+            margin-top: 12px;
+            font-size: 14px;
+            color: #2e7d32;
+        }
+        .file-info .remove-file {
+            float: right;
+            color: #e53935;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        /* 录音/录像按钮 */
+        .record-section {
+            display: flex;
+            gap: 12px;
+            margin: 6px 0 16px;
+        }
+        .record-btn {
+            flex: 1;
+            padding: 12px 8px;
+            border: 2px solid #e0e0e0;
+            border-radius: 14px;
+            font-size: 15px;
+            font-weight: 600;
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+        .record-btn:hover { border-color: #66bb6a; background: #f1f8e9; }
+        .record-btn.recording {
+            border-color: #e53935;
+            background: #ffebee;
+            color: #c62828;
+            animation: pulse-red 1.2s ease-in-out infinite;
+        }
+        @keyframes pulse-red {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(229,57,53,0.3); }
+            50% { box-shadow: 0 0 0 8px rgba(229,57,53,0); }
+        }
+        .record-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .record-timer {
+            display: none;
+            font-size: 12px;
+            color: #e53935;
+            font-variant-numeric: tabular-nums;
+        }
+        .record-btn.recording .record-timer { display: inline; }
+        .record-btn.recording .record-icon { display: none; }
+        .record-hint { font-size: 12px; color: #999; text-align: center; margin-top: -10px; margin-bottom: 6px; }
+
+        /* 摄像头预览容器 */
+        .camera-preview-container {
+            position: relative;
+            width: 100%;
+            max-width: 320px;
+            margin: 10px auto;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #000;
+            display: none;
+        }
+        .camera-preview-container.active { display: block; }
+        .camera-preview-container video {
+            width: 100%;
+            display: block;
+            border-radius: 12px;
+        }
+        .flip-btn {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.6);
+            color: #fff;
+            border: none;
+            border-radius: 50%;
+            width: 44px;
+            height: 44px;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+            z-index: 2;
+        }
+        .flip-btn:hover { background: rgba(0,0,0,0.8); }
+        .flip-btn:active { transform: scale(0.9); }
+
+        /* 下载按钮 */
+        .file-info .download-btn {
+            display: none;
+            margin-left: 6px;
+            padding: 2px 10px;
+            background: #e3f2fd;
+            color: #1976d2;
+            border-radius: 10px;
+            font-size: 13px;
+            cursor: pointer;
+            text-decoration: none;
+            transition: background 0.2s;
+        }
+        .file-info .download-btn:hover { background: #bbdefb; }
+
+        /* 翻译按钮 */
+        .translate-btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 14px;
+            font-size: 17px;
+            font-weight: 700;
+            color: white;
+            background: linear-gradient(135deg, #43a047, #66bb6a);
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 20px;
+            display: none;
+        }
+        .translate-btn:hover { background: linear-gradient(135deg, #388e3c, #4caf50); transform: translateY(-1px); }
+        .translate-btn:disabled { background: #bdbdbd; cursor: not-allowed; transform: none; }
+        .translate-btn.loading {
+            background: linear-gradient(135deg, #ff8f00, #ffa000);
+            pointer-events: none;
+        }
+
+        /* 聊天区域（结果展示） */
+        .chat-area {
+            background: white;
+            border-radius: 24px;
+            padding: 0;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+            overflow: hidden;
+            display: none;
+        }
+        .chat-header {
+            background: linear-gradient(135deg, #43a047, #66bb6a);
+            color: white;
+            padding: 14px 20px;
+            font-weight: 600;
+            font-size: 15px;
+        }
+        .chat-messages {
+            padding: 20px;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        .message {
+            margin-bottom: 16px;
+            animation: fadeIn 0.4s ease;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .message .sender {
+            font-size: 13px;
+            color: #999;
+            margin-bottom: 4px;
+        }
+        .message .bubble {
+            display: inline-block;
+            padding: 12px 16px;
+            border-radius: 16px;
+            max-width: 90%;
+            font-size: 14px;
+            line-height: 1.7;
+            white-space: pre-wrap;
+        }
+        .message.user { text-align: right; }
+        .message.user .bubble {
+            background: #e8f5e9;
+            color: #333;
+            border-bottom-right-radius: 4px;
+        }
+        .message.agent { text-align: left; }
+        .message.agent .bubble {
+            background: #f5f5f5;
+            color: #333;
+            border-bottom-left-radius: 4px;
+        }
+        .message.system .bubble {
+            background: #fff8e1;
+            color: #e65100;
+            width: 100%;
+            text-align: center;
+            font-size: 13px;
+        }
+
+        /* 步骤卡片 */
+        .step-card {
+            background: #fafafa;
+            border-radius: 12px;
+            padding: 12px 16px;
+            margin: 8px 0;
+            border-left: 4px solid #66bb6a;
+        }
+        .step-card.step-llm { border-left-color: #ab47bc; }
+        .step-card .step-title { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+        .step-card .step-title .emoji { margin-right: 6px; }
+
+        /* 加载动画 */
+        .loading-dots { display: none; text-align: center; padding: 20px; }
+        .loading-dots.active { display: block; }
+        .loading-dots span {
+            display: inline-block;
+            width: 12px; height: 12px;
+            background: #66bb6a;
+            border-radius: 50%;
+            margin: 0 4px;
+            animation: bounce 1.4s ease-in-out infinite both;
+        }
+        .loading-dots span:nth-child(1) { animation-delay: -0.32s; }
+        .loading-dots span:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        /* URL上传区域 */
+        .url-section { margin-top: 16px; padding: 12px; background: #f1f8e9; border-radius: 12px; border: 1px dashed #aed581; }
+        .url-divider { text-align: center; color: #999; font-size: 13px; margin-bottom: 10px; position: relative; }
+        .url-divider::before, .url-divider::after { content: ''; position: absolute; top: 50%; width: 40%; height: 1px; background: #ddd; }
+        .url-divider::before { left: 0; }
+        .url-divider::after { right: 0; }
+        .url-input-group { display: flex; gap: 8px; }
+        .url-input-group input { flex: 1; padding: 10px 14px; border: 2px solid #e0e0e0; border-radius: 10px; font-size: 14px; outline: none; transition: border 0.2s; }
+        .url-input-group input:focus { border-color: #66bb6a; }
+        .url-btn { padding: 10px 18px; background: #66bb6a; color: #fff; border: none; border-radius: 10px; font-size: 14px; cursor: pointer; transition: background 0.2s; white-space: nowrap; }
+        .url-btn:hover { background: #388e3c; }
+
+        /* 提示按钮 */
+        .quick-tips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+        .quick-tip {
+            background: #f1f8e9;
+            border: 1px solid #c5e1a5;
+            border-radius: 20px;
+            padding: 6px 14px;
+            font-size: 13px;
+            color: #558b2f;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .quick-tip:hover { background: #dcedc8; border-color: #689f38; }
+
+        footer {
+            text-align: center;
+            color: #aaa;
+            font-size: 12px;
+            margin-top: 20px;
+            padding-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <!-- 欢迎卡片 -->
+    <div class="welcome-card">
+        <img src="/avatar" alt="鹦鹉翻译官" class="avatar" id="avatarImg">
+        <div class="greeting">🦜 嘎嘎！欢迎来到鹦鹉翻译社！</div>
+        <div class="subtitle">我是首席翻译官·嘎嘎大师 🎓<br>专治各种听不懂的鸟语～</div>
+        <div class="welcome-text">
+            <strong>👋 亲爱的铲屎官你好呀！</strong><br>
+            🐦 你家的鹦鹉又在嘎嘎叫、啾啾啾、还是咕噜咕噜？<br>
+            🎯 把它的叫声录下来传给我，我帮你翻译它在说什么！<br>
+            😂 <strong>温馨提示：</strong>翻译结果仅供参考，如果主子骂你了我可不负责～
+        </div>
+
+        <!-- 快速尝试 -->
+        <!-- URL 输入区域 -->
+            <div class="url-section">
+                <div class="url-divider">📎 或者粘贴音频/视频链接</div>
+                <div class="url-input-group">
+                    <input type="text" id="urlInput" placeholder="粘贴音频/视频链接，支持 MP3/WAV/OGG…或抖音/快手/B站等短视频链接" onkeydown="if(event.key==='Enter') translateUrl(this.value)">
+                    <button class="url-btn" onclick="translateUrl(document.getElementById('urlInput').value)">🔍 识别链接</button>
+                </div>
+            </div>
+
+            <div class="quick-tips">
+            <span class="quick-tip" onclick="quickText('嘎嘎嘎！啾啾啾！')">🦜 嘎嘎嘎！啾啾啾！</span>
+            <span class="quick-tip" onclick="quickText('咕～～咕～～')">🕊️ 咕～～咕～～</span>
+            <span class="quick-tip" onclick="quickText('嘎！嘎！嘎！')">🔊 嘎！嘎！嘎！</span>
+            <span class="quick-tip" onclick="quickText('叽喳叽喳叽喳')">🐤 叽喳叽喳</span>
+        </div>
+
+        <!-- 上传区域 -->
+        <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+            <div class="upload-icon">📤</div>
+            <div class="upload-text">点击上传鹦鹉叫声录音</div>
+            <div class="upload-hint">支持 MP3 / WAV / M4A / OGG / FLAC 音频，也支持 MP4 / WebM / MOV 视频（自动提取音频）</div>
+            <input type="file" id="fileInput" accept="audio/*,video/*,.mp4,.webm,.mov,.avi" onchange="handleFile(this)">
+            <div class="file-info" id="fileInfo">
+                <span id="fileName"></span>
+                <a class="download-btn" id="downloadBtn" style="display:none">💾 下载</a>
+                <span class="remove-file" onclick="event.stopPropagation(); removeFile()">✕ 移除</span>
+            </div>
+        </div>
+
+        <!-- 录音/录像按钮 -->
+        <div class="record-section">
+            <button class="record-btn record-audio" id="audioRecordBtn" onclick="toggleRecording('audio')">
+                <span class="record-icon">🎤</span> 录音
+                <span class="record-timer" id="audioTimer"></span>
+            </button>
+            <button class="record-btn record-video" id="videoRecordBtn" onclick="toggleRecording('video')">
+                <span class="record-icon">📹</span> 录像
+                <span class="record-timer" id="videoTimer"></span>
+            </button>
+        </div>
+
+        <!-- 录像摄像头预览 -->
+        <div class="camera-preview-container" id="cameraPreviewContainer">
+            <video id="cameraPreview" autoplay muted playsinline></video>
+            <button class="flip-btn" id="flipCameraBtn" onclick="flipCamera()">🔄</button>
+        </div>
+
+        <button class="translate-btn" id="translateBtn" onclick="startTranslate()">
+            🎙️ 开始翻译！
+        </button>
+
+        <!-- 或自己打字 -->
+        <div style="margin-top: 4px;">
+            <input type="text" id="textInput" placeholder="或者直接输入鹦鹉叫声... 如 嘎嘎嘎" 
+                   style="width:100%; padding:12px 16px; border:2px solid #e0e0e0; border-radius:12px; font-size:15px; outline:none; transition:border 0.2s;"
+                   onfocus="this.style.borderColor='#66bb6a'" onblur="this.style.borderColor='#e0e0e0'"
+                   onkeydown="if(event.key==='Enter') quickText(this.value)">
+        </div>
+    </div>
+
+    <!-- 加载动画 -->
+    <div class="loading-dots" id="loadingDots">
+        <span></span><span></span><span></span>
+        <div style="color:#999; font-size:13px; margin-top:8px;">嘎嘎大师正在努力翻译中...</div>
+    </div>
+
+    <!-- 结果展示 -->
+    <div class="chat-area" id="chatArea">
+        <div class="chat-header">💬 翻译结果</div>
+        <div class="chat-messages" id="chatMessages"></div>
+    </div>
+
+    <footer>🦜 鹦鹉翻译社 · 让爱与理解跨越物种 🦜</footer>
+</div>
+
+<script>
+    let selectedFile = null;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let isRecording = false;
+    let recordingType = null;
+    let recordingTimerId = null;
+    let recordingStartTime = null;
+    let streamRef = null;
+    let recordedBlob = null;
+    let facingMode = 'environment';
+
+    // 拖拽上传事件绑定
+    const uploadArea = document.getElementById('uploadArea');
+    uploadArea.addEventListener('dragover', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.classList.add('dragover');
+    });
+    uploadArea.addEventListener('dragleave', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.classList.remove('dragover');
+    });
+    uploadArea.addEventListener('drop', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.classList.remove('dragover');
+        if (e.dataTransfer.files.length > 0) {
+            selectedFile = e.dataTransfer.files[0];
+            document.getElementById('fileInfo').style.display = 'block';
+            document.getElementById('fileName').textContent = '📁 ' + selectedFile.name + ' (' + (selectedFile.size / 1024).toFixed(1) + ' KB)';
+            document.getElementById('uploadArea').style.borderColor = '#388e3c';
+            document.getElementById('uploadArea').style.background = '#dcedc8';
+            document.getElementById('translateBtn').style.display = 'block';
+
+                // 显示下载按钮
+                const downloadBtn = document.getElementById('downloadBtn');
+                downloadBtn.style.display = 'inline-block';
+                const url = URL.createObjectURL(blob);
+                downloadBtn.href = url;
+                downloadBtn.download = fileName;
+                downloadBtn.onclick = function(e) {
+                    // 重新创建URL以防过期
+                    downloadBtn.href = URL.createObjectURL(blob);
+                };
+        }
+    });
+
+    // 处理文件选择
+    function handleFile(input) {
+        if (input.files.length > 0) {
+            selectedFile = input.files[0];
+            document.getElementById('fileInfo').style.display = 'block';
+            document.getElementById('fileName').textContent = '📁 ' + selectedFile.name + ' (' + (selectedFile.size / 1024).toFixed(1) + ' KB)';
+            document.getElementById('uploadArea').style.borderColor = '#388e3c';
+            document.getElementById('uploadArea').style.background = '#dcedc8';
+            document.getElementById('translateBtn').style.display = 'block';
+        }
+    }
+
+    // 移除文件
+    function removeFile() {
+        selectedFile = null;
+        recordedBlob = null;
+        document.getElementById('fileInput').value = '';
+        document.getElementById('fileInfo').style.display = 'none';
+        document.getElementById('downloadBtn').style.display = 'none';
+        document.getElementById('uploadArea').style.borderColor = '#aed581';
+        document.getElementById('uploadArea').style.background = '#f9fbe7';
+        document.getElementById('translateBtn').style.display = 'none';
+    }
+
+    // 快速文本输入
+    function quickText(text) {
+        document.getElementById('textInput').value = text;
+        // 直接开始翻译
+        translateText(text);
+    }
+
+    // 开始翻译（按钮触发）
+    function startTranslate() {
+        if (selectedFile) {
+            translateFile(selectedFile);
+        } else {
+            const text = document.getElementById('textInput').value.trim();
+            if (text) {
+                translateText(text);
+            } else {
+                addMessage('system', '📢 请先输入鹦鹉叫声，或上传音频文件～');
+            }
+        }
+    }
+
+    // 添加消息到聊天区域
+    function addMessage(type, content) {
+        const area = document.getElementById('chatMessages');
+        const msg = document.createElement('div');
+        msg.className = 'message ' + type;
+
+        let senderName = '';
+        if (type === 'user') senderName = '🧑 你';
+        else if (type === 'agent') senderName = '🦜 嘎嘎大师';
+        else senderName = '📢 系统';
+
+        msg.innerHTML = '<div class="sender">' + senderName + '</div><div class="bubble">' + content + '</div>';
+        area.appendChild(msg);
+        area.scrollTop = area.scrollHeight;
+    }
+
+    // 显示加载状态
+    function showLoading(show) {
+        document.getElementById('loadingDots').classList.toggle('active', show);
+    }
+
+    // 翻译文本
+    async function translateText(text) {
+        if (!text.trim()) return;
+
+        document.getElementById('chatArea').style.display = 'block';
+        document.getElementById('chatMessages').innerHTML = '';
+        showLoading(true);
+
+        // 显示用户消息
+        addMessage('user', '🦜 ' + text);
+
+        try {
+            const resp = await fetchWithTimeout('/run', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    messages: [{ role: 'user', content: text }],
+                    config: { configurable: { thread_id: 'web-' + Date.now() } }
+                })
+            }, 120000);
+            const data = await resp.json();
+            showLoading(false);
+
+            const msgs = data.messages || [];
+            if (msgs.length > 0) {
+                const last = msgs[msgs.length - 1];
+                const content = last.content || '';
+                // 美化显示
+                const formatted = formatResult(content);
+                addMessage('agent', formatted);
+            }
+        } catch (e) {
+            showLoading(false);
+            if (e.name === 'AbortError') {
+                addMessage('system', '⏱️ 请求超时（超过2分钟），请稍后重试');
+            } else {
+                addMessage('system', '❌ 翻译失败：' + e.message);
+            }
+        }
+    }
+
+    // 带超时的fetch
+    async function fetchWithTimeout(url, options, timeoutMs = 120000) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+            const resp = await fetch(url, { ...options, signal: controller.signal });
+            return resp;
+        } finally {
+            clearTimeout(timeout);
+        }
+    }
+
+    // 翻译链接
+    async function translateUrl(url) {
+        if (!url.trim()) {
+            addMessage('system', '📢 请先粘贴音频链接～');
+            return;
+        }
+        document.getElementById('chatArea').style.display = 'block';
+        document.getElementById('chatMessages').innerHTML = '';
+        showLoading(true);
+        document.getElementById('fileInput').value = '';
+        document.getElementById('textInput').value = '';
+        addMessage('user', '🔗 ' + url);
+        try {
+            const resp = await fetchWithTimeout('/run', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    messages: [{ role: 'user', content: '请帮我识别这个音频链接中的鹦鹉叫声：' + url }],
+                    config: { configurable: { thread_id: 'web-' + Date.now() } }
+                })
+            }, 120000); // 2分钟超时
+            showLoading(false);
+            const data = await safeParseJson(resp);
+            if (!data) return;
+            const msgs = data.messages || [];
+            if (msgs.length > 0) {
+                const last = msgs[msgs.length - 1];
+                addMessage('agent', formatResult(last.content || ''));
+            }
+        } catch (e) {
+            showLoading(false);
+            if (e.name === 'AbortError') {
+                addMessage('system', '⏱️ 请求超时（超过2分钟）\n\n如果正在处理视频/大文件，请尝试：\n1️⃣ 压缩文件后重新上传\n2️⃣ 或直接在输入框输入文字描述\n3️⃣ 或稍后重试');
+            } else {
+                addMessage('system', '❌ 识别失败：' + e.message);
+            }
+        }
+    }
+
+    // 安全解析JSON响应（处理网关超时返回非JSON的情况）
+    async function safeParseJson(resp) {
+        const contentType = resp.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+            const text = await resp.text();
+            // 检测网关超时等常见错误
+            if (resp.status >= 502 || text.toLowerCase().includes('upstream') || text.toLowerCase().includes('timeout') || text.toLowerCase().includes('gateway')) {
+                addMessage('system', '⚠️ 请求处理超时或网关错误（' + resp.status + '）\n\n如果正在处理视频文件，可能因文件较大或处理耗时较长导致超时。\n💡 请尝试：\n1️⃣ 压缩视频/音频文件后重新上传\n2️⃣ 或使用「粘贴链接」功能上传网络链接\n3️⃣ 或直接在输入框中输入鹦鹉叫声文字描述');
+            } else {
+                addMessage('system', '❌ 服务响应异常（' + resp.status + '）：' + text.slice(0, 200));
+            }
+            return null;
+        }
+        try {
+            return await resp.json();
+        } catch (e) {
+            const text = await resp.text();
+            addMessage('system', '❌ 服务响应解析失败（' + resp.status + '）：' + text.slice(0, 200));
+            return null;
+        }
+    }
+
+    async function translateFile(file) {
+        document.getElementById('chatArea').style.display = 'block';
+        document.getElementById('chatMessages').innerHTML = '';
+        showLoading(true);
+
+        addMessage('user', '📁 上传了文件：' + file.name);
+
+        try {
+            // 1. 上传文件
+            const formData = new FormData();
+            formData.append('file', file);
+            const uploadResp = await fetchWithTimeout('/upload_audio', { method: 'POST', body: formData }, 60000);
+            const uploadData = await safeParseJson(uploadResp);
+            if (!uploadData) {
+                showLoading(false);
+                addMessage('system', '⚠️ 文件上传超时或失败。如果文件较大（>10MB），网关可能超时中断。\n\n💡 请尝试：\n1️⃣ 压缩视频/音频文件后重新上传\n2️⃣ 或使用「粘贴链接」功能上传网络上的音频链接\n3️⃣ 或直接在输入框中输入鹦鹉叫声文字描述');
+                return;
+            }
+
+            if (uploadData.code !== 0) {
+                showLoading(false);
+                addMessage('system', '❌ 上传失败：' + (uploadData.msg || '未知错误'));
+                return;
+            }
+
+            const filePath = uploadData.data.file_path;
+
+            // 2. 调用Agent分析
+            addMessage('system', '⏳ AI正在分析音频中，请稍候...（通常需要10-60秒）');
+            const resp = await fetchWithTimeout('/run', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    messages: [{ role: 'user', content: '我上传了一个鹦鹉叫声的音频文件，路径是 ' + filePath + '，请帮我分析翻译一下' }],
+                    config: { configurable: { thread_id: 'web-' + Date.now() } }
+                })
+            }, 180000); // 3分钟超时（文件分析较慢）
+            showLoading(false);
+            const data = await safeParseJson(resp);
+            if (!data) return;
+
+            const msgs = data.messages || [];
+            if (msgs.length > 0) {
+                const last = msgs[msgs.length - 1];
+                const content = last.content || '';
+                const formatted = formatResult(content);
+                addMessage('agent', formatted);
+            }
+        } catch (e) {
+            showLoading(false);
+            if (e.name === 'AbortError') {
+                addMessage('system', '⏱️ 文件分析超时（超过3分钟）\n\n文件可能太大或处理耗时过长，请尝试：\n1️⃣ 压缩音频/视频文件后重新上传\n2️⃣ 或直接在输入框输入文字描述');
+            } else {
+                addMessage('system', '❌ 翻译失败：' + e.message);
+            }
+        }
+    }
+
+    // ==== 录音/录像（MediaRecorder API）====
+
+    async function toggleRecording(type) {
+        if (isRecording) {
+            stopRecording(type);
+            return;
+        }
+
+        recordingType = type;
+        const btn = type === 'audio' 
+            ? document.getElementById('audioRecordBtn') 
+            : document.getElementById('videoRecordBtn');
+        const otherBtn = type === 'audio'
+            ? document.getElementById('videoRecordBtn')
+            : document.getElementById('audioRecordBtn');
+
+        try {
+            const constraints = type === 'audio' 
+                ? { audio: true } 
+                : { audio: true, video: { facingMode: facingMode, width: { ideal: 720 }, height: { ideal: 1280 } } };
+            
+            const stream = await navigator.mediaDevices.getUserMedia(constraints);
+            streamRef = stream;
+
+            // 录像时显示摄像头预览
+            if (type === 'video') {
+                const preview = document.getElementById('cameraPreview');
+                preview.srcObject = stream;
+                document.getElementById('cameraPreviewContainer').classList.add('active');
+                document.getElementById('flipCameraBtn').style.display = 'flex';
+            }
+            
+            // 选择最佳编码格式
+            let mimeType;
+            if (type === 'audio') {
+                if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) mimeType = 'audio/webm;codecs=opus';
+                else mimeType = 'audio/webm';
+            } else {
+                if (MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')) mimeType = 'video/webm;codecs=vp9,opus';
+                else if (MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')) mimeType = 'video/webm;codecs=vp8,opus';
+                else mimeType = 'video/webm';
+            }
+
+            mediaRecorder = new MediaRecorder(stream, { mimeType });
+            recordedChunks = [];
+
+            mediaRecorder.ondataavailable = (e) => {
+                if (e.data.size > 0) recordedChunks.push(e.data);
+            };
+
+            mediaRecorder.onstop = async () => {
+                stream.getTracks().forEach(t => t.stop());
+                
+                // 隐藏摄像头预览
+                if (recordingType === 'video') {
+                    document.getElementById('cameraPreviewContainer').classList.remove('active');
+                    document.getElementById('flipCameraBtn').style.display = 'none';
+                }
+                
+                if (recordedChunks.length === 0) return;
+
+                const blob = new Blob(recordedChunks, { type: mimeType });
+                recordedBlob = blob;
+                const ext = mimeType.includes('mp4') ? '.mp4' : '.webm';
+                const fileName = type === 'audio' 
+                    ? `录音_${formatDateForFile()}.${ext.replace('.','')}` 
+                    : `录像_${formatDateForFile()}.${ext.replace('.','')}`;
+                
+                const file = new File([blob], fileName, { type: mimeType });
+                selectedFile = file;
+                
+                // 更新UI
+                document.getElementById('fileInfo').style.display = 'block';
+                document.getElementById('fileName').textContent = (type === 'audio' ? '🎤 ' : '📹 ') + file.name + ' (' + (file.size / 1024).toFixed(1) + ' KB)';
+                document.getElementById('uploadArea').style.borderColor = '#388e3c';
+                document.getElementById('uploadArea').style.background = '#dcedc8';
+                document.getElementById('translateBtn').style.display = 'block';
+
+                // 重置按钮
+                btn.textContent = (type === 'audio' ? '🎤' : '📹') + (type === 'audio' ? ' 录音' : ' 录像');
+                btn.innerHTML = '<span class="record-icon">' + (type === 'audio' ? '🎤' : '📹') + '</span> ' + (type === 'audio' ? '录音' : '录像') + '<span class="record-timer" id="' + type + 'Timer"></span>';
+                btn.classList.remove('recording');
+                btn.disabled = false;
+                otherBtn.disabled = false;
+                isRecording = false;
+
+                if (recordingTimerId) {
+                    clearInterval(recordingTimerId);
+                    recordingTimerId = null;
+                }
+            };
+
+            mediaRecorder.start(250); // 每250ms获取数据块
+            isRecording = true;
+            recordingStartTime = Date.now();
+
+            // 更新按钮状态
+            btn.innerHTML = '⏹ 停止<span class="record-timer" id="' + type + 'Timer" style="display:inline"> 0s</span>';
+            btn.classList.add('recording');
+            btn.disabled = false;
+            otherBtn.disabled = true;
+
+            // 计时器
+            if (recordingTimerId) clearInterval(recordingTimerId);
+            recordingTimerId = setInterval(() => {
+                const elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
+                const timerSpan = btn.querySelector('.record-timer');
+                if (timerSpan) {
+                    const mins = Math.floor(elapsed / 60);
+                    const secs = elapsed % 60;
+                    timerSpan.textContent = ' ' + mins + '分' + (secs < 10 ? '0' : '') + secs + '秒';
+                }
+                // 自动停止：5分钟上限
+                if (elapsed >= 300) {
+                    stopRecording(type);
+                }
+            }, 1000);
+
+        } catch (err) {
+            const isSecure = window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+            let msg = '无法访问' + (type === 'audio' ? '麦克风' : '摄像头') + '：\n' + err.message;
+            if (!isSecure) {
+                msg += '\n\n🔒 当前页面为 HTTP 非安全连接，浏览器禁止访问麦克风/摄像头。\n\n💡 解决方法：\n1️⃣ 配置 HTTPS（推荐：绑定域名并申请 SSL 证书）\n2️⃣ 或使用「文件上传」功能上传已录好的音频/视频文件';
+            } else {
+                msg += '\n\n请确保已授予' + (type === 'audio' ? '麦克风' : '摄像头') + '权限\n💡 可在浏览器地址栏左侧的🔒/⚠️图标中开启权限';
+            }
+            alert(msg);
+        }
+    }
+
+    function stopRecording(type) {
+        if (mediaRecorder && mediaRecorder.state === 'recording') {
+            mediaRecorder.stop();
+        }
+    }
+
+    // 翻转摄像头
+    async function flipCamera() {
+        if (recordingType !== 'video' || !streamRef) return;
+        
+        // 切换摄像头方向
+        facingMode = facingMode === 'environment' ? 'user' : 'face';
+        // 部分浏览器不支持 'face'，回退到 'user'
+        if (facingMode === 'face') {
+            try {
+                // 测试是否支持 'face'
+                const testStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'face', width: { ideal: 1 }, height: { ideal: 1 } }
+                });
+                testStream.getTracks().forEach(t => t.stop());
+            } catch {
+                facingMode = 'user';
+            }
+        }
+        
+        const wasRecording = mediaRecorder && mediaRecorder.state === 'recording';
+        const oldChunks = recordedChunks.slice();
+        let oldStream = null;
+        
+        if (wasRecording) {
+            // 停止当前录制但保留已录制的数据
+            mediaRecorder.stop();
+            // 等待stop事件完成
+            await new Promise(r => setTimeout(r, 100));
+            oldStream = streamRef;
+        } else {
+            oldStream = streamRef;
+            oldStream.getTracks().forEach(t => t.stop());
+        }
+        
+        try {
+            const newStream = await navigator.mediaDevices.getUserMedia({
+                audio: true,
+                video: { facingMode: facingMode, width: { ideal: 720 }, height: { ideal: 1280 } }
+            });
+            streamRef = newStream;
+            document.getElementById('cameraPreview').srcObject = newStream;
+            
+            if (wasRecording) {
+                // 继续录制
+                recordedChunks = oldChunks;
+                
+                let mimeType;
+                if (MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')) mimeType = 'video/webm;codecs=vp9,opus';
+                else if (MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')) mimeType = 'video/webm;codecs=vp8,opus';
+                else mimeType = 'video/webm';
+                
+                mediaRecorder = new MediaRecorder(newStream, { mimeType });
+                mediaRecorder.ondataavailable = (e) => {
+                    if (e.data.size > 0) recordedChunks.push(e.data);
+                };
+                mediaRecorder.onstop = null; // Will be handled by original stop
+                mediaRecorder.start(250);
+            }
+        } catch (err) {
+            console.error('翻转摄像头失败:', err);
+            // 恢复原状态
+            if (oldStream && oldStream.active) {
+                document.getElementById('cameraPreview').srcObject = oldStream;
+                streamRef = oldStream;
+            }
+        }
+    }
+
+    function formatDateForFile() {
+        const d = new Date();
+        return d.getFullYear() + '-' + 
+            String(d.getMonth()+1).padStart(2,'0') + '-' + 
+            String(d.getDate()).padStart(2,'0') + '_' +
+            String(d.getHours()).padStart(2,'0') + '-' +
+            String(d.getMinutes()).padStart(2,'0') + '-' +
+            String(d.getSeconds()).padStart(2,'0');
+    }
+
+    // 格式化输出结果
+    function formatResult(content) {
+        // 把 markdown 标题转为样式化的 HTML
+        let html = content
+            .replace(/^### (.+)$/gm, '<div style="font-weight:700;color:#2e7d32;font-size:16px;margin:12px 0 4px;">$1</div>')
+            .replace(/^## (.+)$/gm, '<div style="font-weight:700;color:#1b5e20;font-size:18px;margin:16px 0 8px;">$1</div>')
+            .replace(/\*\*(.+?)\*\*/g, '<strong style="color:#333;">$1</strong>')
+            .replace(/^\- (.+)$/gm, '• $1<br>')
+            .replace(/\|(.+?)\|/g, function(m) {
+                if (m.includes('---')) return '';
+                return m.replace(/\|/g, '').trim() + '<br>';
+            })
+            .replace(/\n\n/g, '<br><br>')
+            .replace(/\n/g, '<br>');
+
+        return html;
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+[phases.setup]
+nixPkgs = ["ffmpeg", "pkg-config", "cairo", "gcc"]
+
+[phases.install]
+cmds = ["uv sync --no-dev"]
+
+[start]
+cmd = "python src/main.py -m http -p 9000"
